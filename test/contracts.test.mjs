@@ -48,6 +48,24 @@ test('controller cannot cross staging into production or run unidentified', () =
   for (const env of ['staging', 'disabled', undefined]) assert.throws(() => assertController(a, env));
   assertController(a, 'production');
 });
+test('controller environment must exactly match the target environment in both directions', () => {
+  const s = target(); s.ownership.environment = 'staging';
+  assert.throws(() => assertController(s, 'production'), /environment_crossing_refused/);
+  assertController(s, 'staging');
+  const p = target(); p.ownership.environment = 'production';
+  assert.throws(() => assertController(p, 'staging'), /environment_crossing_refused/);
+  assertController(p, 'production');
+});
+test('admission rejects non-boolean active flags', () => {
+  for (const active of ['false', 'true', 0, 1, null, undefined]) {
+    const a = target(); a.active = active;
+    assert.throws(() => validateTargets([a]), /invalid_active_flag/);
+  }
+  const on = target(), off = target('beta', 2); off.active = false;
+  validateTargets([on, off]);
+  const prod = target(); prod.ownership.environment = 'production';
+  validateTargets([prod]);
+});
 test('logical keys fence environments and modes without binding source or retry', () => {
   const a = target(), key = logicalRunKey(a, NOW, 'scheduled');
   assert.equal(key, logicalRunKey(a, NOW + 999, 'scheduled'));
